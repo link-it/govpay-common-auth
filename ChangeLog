@@ -1,3 +1,10 @@
+2026-11-30  Giuliano Pintori <giuliano.pintori@link.it>
+
+	* [Release]
+	Avanzata la versione del progetto da 1.0.2-SNAPSHOT a 1.0.2.
+	Aggiornati coerentemente pom.xml (version e url), la versione
+	rilasciata indicata nel README e le note di rilascio (RELEASE_NOTES.md).
+
 2026-11-29  Giuliano Pintori <giuliano.pintori@link.it>
 
 	* [Dipendenze] govpay-bom 2.0.5 (rilascio stabile al posto di
