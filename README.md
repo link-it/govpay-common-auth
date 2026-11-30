@@ -83,7 +83,7 @@ Coordinate Maven:
 </dependency>
 ```
 
-L'ultima versione rilasciata su Maven Central è `1.0.1`; quella di sviluppo è `1.0.2-SNAPSHOT` (pom su `main`), pubblicata su `https://central.sonatype.com/repository/maven-snapshots`. I progetti GovPay la impostano con la proprietà `govpay-common-auth.version`.
+L'ultima versione rilasciata su Maven Central è `1.0.2`; le versioni di sviluppo (`-SNAPSHOT`, pom su `main`) sono pubblicate su `https://central.sonatype.com/repository/maven-snapshots`. I progetti GovPay la impostano con la proprietà `govpay-common-auth.version`.
 
 ### Cosa deve fornire il progetto
 

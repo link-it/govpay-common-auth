@@ -1,3 +1,11 @@
+2026-11-30  Giuliano Pintori <giuliano.pintori@link.it>
+
+	* [Release]
+	Riportate dal ramo 3.10.x le note di rilascio della 1.0.2
+	(RELEASE_NOTES.md) e la versione rilasciata indicata nel README. Le
+	correzioni della 1.0.2 sono gia' presenti su 3.11.x; le versioni del
+	ramo restano 1.1.0-SNAPSHOT e govpay-bom 2.1.0-SNAPSHOT.
+
 2026-11-09  Giuliano Pintori <giuliano.pintori@link.it>
 
 	* [Release] Ramo 3.11.x: versione 1.1.0-SNAPSHOT
