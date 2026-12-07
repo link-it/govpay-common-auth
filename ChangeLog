@@ -1,5 +1,14 @@
 2026-12-07  Giuliano Pintori <giuliano.pintori@link.it>
 
+	* [Release]
+	Avanzata la versione del progetto da 1.0.3 a 1.0.4-SNAPSHOT per lo
+	sviluppo successivo al rilascio della 1.0.3.
+
+	* [Release]
+	Avanzata la versione del progetto da 1.0.3-SNAPSHOT a 1.0.3.
+	Aggiornati coerentemente pom.xml (version e url), la versione
+	rilasciata indicata nel README e le note di rilascio (RELEASE_NOTES.md).
+
 	* [Dipendenze] govpay-bom 2.0.6 (rilascio stabile al posto di
 	2.0.6-SNAPSHOT): Swagger v3 2.2.56, Swagger UI 5.36.0, analizzatore OSS
 	Index di OWASP dependency-check disattivato di default.
