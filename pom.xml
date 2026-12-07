@@ -41,8 +41,6 @@
     <properties>
         <sonar.sources>${project.basedir}/src/main/java,${project.basedir}/src/main/resources</sonar.sources>
         <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
-        <!-- Abilita l'analyzer OSS Index (cloud) affiancandolo a quello NVD -->
-        <owasp.ossindex.analyzer.enabled>true</owasp.ossindex.analyzer.enabled>
         <!-- Abilita l'autoUpdate del DB NVD per consentire l'esecuzione in CI
              quando la cache .dependency-check/data non e' ancora popolata -->
         <owasp.autoUpdate>true</owasp.autoUpdate>

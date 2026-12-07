@@ -1,3 +1,9 @@
+2026-12-07  Giuliano Pintori <giuliano.pintori@link.it>
+
+	* [Build] Rimosso l'override owasp.ossindex.analyzer.enabled=true: vale
+	il default del govpay-bom (OSS Index disattivato, analisi sul database
+	NVD).
+
 2026-12-05  Giuliano Pintori <giuliano.pintori@link.it>
 
 	* [Dipendenze] govpay-bom 2.0.6-SNAPSHOT: analizzatore OSS Index di
