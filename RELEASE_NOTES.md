@@ -1,15 +1,11 @@
-# GovPay Common Auth 1.0.2
+# GovPay Common Auth 1.0.3
 
-Release di sicurezza e manutenzione sulla linea 1.x (Spring Boot 4.x / Spring Framework 7.x). Corregge tre comportamenti dei metodi di autenticazione che avevano effetti sulla sicurezza, quattro bug della catena di sicurezza, aggiunge `AutorizzazioneDominio` e allinea il parent POM alla 2.0.5 del BOM. Per la descrizione completa della libreria vedere le [note di rilascio della 1.0.0](https://github.com/link-it/govpay-common-auth/releases/tag/1.0.0).
+Release di manutenzione sulla linea 1.x (Spring Boot 4.x / Spring Framework 7.x). Allinea il parent POM alla 2.0.6 del BOM; il codice della libreria non cambia rispetto alla 1.0.2. Per la descrizione completa della libreria vedere le [note di rilascio della 1.0.0](https://github.com/link-it/govpay-common-auth/releases/tag/1.0.0).
 
-## Novita' della 1.0.2
+## Novita' della 1.0.3
 
-- **Sicurezza**: un'utenza disabilitata non si autentica piu' con un token `OAUTH2` valido; il limite dei tentativi di login non si fida piu' di `X-Forwarded-For`; confronto degli hash delle password in tempo costante.
-- **Correzioni**: entry point del progetto usato dalla catena (#10), login escluso dal CSRF anche con un context path (#10), nessuna sessione HTTP per le richieste anonime respinte con 401 (#12), logout `FORM`/`SPID` e `OAUTH2` di nuovo utilizzabili insieme, memoria del rate limiter limitata.
-- **Novita'**: `AutorizzazioneDominio` per la regola comune "tutti i domini oppure il dominio specifico"; metadati delle proprieta' `govpay.auth.*` inclusi nel jar.
-- **Deprecata** `govpay.auth.ldap.password-attribute-name`, mai letta (#10).
-- **Parent POM `govpay-bom` allineato alla 2.0.5** (era 2.0.3): Spring Boot 4.1.3, Spring Framework 7.0.11, Spring Security 7.1.3, Jackson 3.3.0, Logback 1.6.8, Micrometer 1.17.3, con le relative correzioni di sicurezza.
-- **Pipeline**: upload dell'SBOM su Dependency-Track, `sonarqube-scan-action@v8`, OWASP Dependency-Check 13.0.0, pipeline attiva anche sui rami di linea `3.10.x` e `3.11.x`.
+- **Parent POM `govpay-bom` allineato alla 2.0.6** (era 2.0.5): Swagger v3 2.2.56 e Swagger UI 5.36.0; Spring Boot 4.1.3, Spring Framework 7.0.11, Spring Security 7.1.3 e Jackson 3.3.0 restano invariati.
+- **OWASP Dependency-Check**: rimosso l'override che riattivava l'analizzatore OSS Index; vale il default del BOM, con l'analisi sul solo database NVD.
 
 ## Funzionalita'
 
@@ -56,7 +52,7 @@ Ogni metodo è disabilitato di default e si attiva con `govpay.auth.<metodo>.ena
 - Spring Framework 7.0.11
 - Spring Security 7.1.3 (core, LDAP, OAuth2 Resource Server)
 - Jackson 3.3.0 (groupId `tools.jackson`)
-- Parent POM `org.gov4j.govpay:govpay-bom:2.0.5`
+- Parent POM `org.gov4j.govpay:govpay-bom:2.0.6`
 - `jakarta.servlet-api` in scope `provided` (la porta il consumer)
 - OWASP Dependency-Check 13.0.0, JaCoCo 0.8.16
 - Build con Maven 3.8.1 o successivo (richiesto dal BOM)
@@ -65,7 +61,7 @@ Ogni metodo è disabilitato di default e si attiva con `govpay.auth.<metodo>.ena
 
 - Build, test e code coverage (JaCoCo)
 - Analisi qualita' codice su SonarCloud (`sonarqube-scan-action@v8`)
-- Verifica vulnerabilita' dipendenze: OWASP Dependency-Check (NVD + OSS Index) e OSV Scanner (SARIF)
+- Verifica vulnerabilita' dipendenze: OWASP Dependency-Check (NVD) e OSV Scanner (SARIF)
 - Analisi compatibilita' licenze
 - Generazione **SBOM CycloneDX** (json + xml) tramite `cyclonedx-maven-plugin` e upload su Dependency-Track
 - Gating obbligatorio `build + osv-scan + sbom` prima di ogni step di deploy o release
@@ -79,7 +75,7 @@ Ogni metodo è disabilitato di default e si attiva con `govpay.auth.<metodo>.ena
 <dependency>
     <groupId>org.gov4j.govpay</groupId>
     <artifactId>govpay-common-auth</artifactId>
-    <version>1.0.2</version>
+    <version>1.0.3</version>
 </dependency>
 ```
 
