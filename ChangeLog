@@ -1,5 +1,9 @@
 2026-12-07  Giuliano Pintori <giuliano.pintori@link.it>
 
+	* [Dipendenze] govpay-bom 2.0.6 (rilascio stabile al posto di
+	2.0.6-SNAPSHOT): Swagger v3 2.2.56, Swagger UI 5.36.0, analizzatore OSS
+	Index di OWASP dependency-check disattivato di default.
+
 	* [Build] Rimosso l'override owasp.ossindex.analyzer.enabled=true: vale
 	il default del govpay-bom (OSS Index disattivato, analisi sul database
 	NVD).
