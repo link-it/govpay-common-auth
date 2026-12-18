@@ -1,5 +1,11 @@
 2026-12-18  Giuliano Pintori <giuliano.pintori@link.it>
 
+	* [Release]
+	Avanzata la versione del progetto da 1.0.4-SNAPSHOT a 1.0.4.
+	Aggiornati coerentemente pom.xml (version e url), la versione
+	rilasciata indicata nel README e le note di rilascio (RELEASE_NOTES.md,
+	ora cumulativo: la 1.0.3 diventa la sua seconda sezione).
+
 	* [Sicurezza] Logout di sessione (#16): il cookie di sessione e' rimosso
 	con nome, path e dominio effettivi, letti dal SessionCookieConfig
 	(server.servlet.session.cookie.*), con il nuovo
