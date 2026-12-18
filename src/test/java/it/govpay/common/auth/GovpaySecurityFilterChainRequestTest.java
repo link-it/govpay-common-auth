@@ -302,6 +302,82 @@ class GovpaySecurityFilterChainRequestTest {
                 .toList();
     }
 
+    /**
+     * Issue #17: il client SPA (Angular) rimanda nell'header {@code X-XSRF-TOKEN}
+     * il valore grezzo del cookie {@code XSRF-TOKEN} ricevuto al login. Le
+     * richieste portano l'id di sessione richiesto, come dal browser, cosi' il
+     * controllo CSRF non viene saltato.
+     */
+    private static MockHttpServletRequest richiestaConSessione(String method, String path,
+            MockHttpSession session, String cookieCsrf, String headerCsrf) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.setServletPath(path);
+        request.setSession(session);
+        request.setRequestedSessionId(session.getId());
+        request.setRequestedSessionIdValid(true);
+        request.setCookies(new Cookie("XSRF-TOKEN", cookieCsrf));
+        if (headerCsrf != null) {
+            request.addHeader("X-XSRF-TOKEN", headerCsrf);
+        }
+        return request;
+    }
+
+    private static MockHttpServletRequest login() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/auth/login");
+        request.setServletPath("/auth/login");
+        request.setContentType("application/json");
+        request.setContent(("{\"username\":\"alice\",\"password\":\"" + LOGIN_PASSWORD + "\"}").getBytes());
+        return request;
+    }
+
+    @Test
+    void tokenCsrfDelCookieAccettatoNellHeaderDopoIlLogin() {
+        runner.withUserConfiguration(LoginUserConfig.class)
+                .withPropertyValues("govpay.auth.form.enabled=true")
+                .run(context -> {
+                    MockHttpServletRequest login = login();
+                    MockHttpServletResponse loginResponse = perform(context, login);
+                    assertThat(loginResponse.getStatus()).isEqualTo(200);
+                    MockHttpSession session = (MockHttpSession) login.getSession(false);
+                    Cookie csrf = loginResponse.getCookie("XSRF-TOKEN");
+                    assertThat(session).isNotNull();
+                    assertThat(csrf).isNotNull();
+                    String token = csrf.getValue();
+
+                    // scrittura con sessione: il token grezzo del cookie nell'header passa
+                    MockHttpServletResponse scrittura = perform(context,
+                            richiestaConSessione("POST", "/api/risorsa", session, token, token));
+                    assertThat(scrittura.getStatus()).isEqualTo(200);
+
+                    // logout: 204 e sessione invalidata
+                    MockHttpServletResponse logout = perform(context,
+                            richiestaConSessione("POST", "/auth/logout", session, token, token));
+                    assertThat(logout.getStatus()).isEqualTo(204);
+                    assertThat(session.isInvalid()).isTrue();
+                });
+    }
+
+    @Test
+    void tokenCsrfDiversoDalCookieRifiutato() {
+        runner.withUserConfiguration(LoginUserConfig.class)
+                .withPropertyValues("govpay.auth.form.enabled=true")
+                .run(context -> {
+                    MockHttpServletRequest login = login();
+                    MockHttpServletResponse loginResponse = perform(context, login);
+                    MockHttpSession session = (MockHttpSession) login.getSession(false);
+                    String token = loginResponse.getCookie("XSRF-TOKEN").getValue();
+
+                    MockHttpServletResponse sbagliato = perform(context,
+                            richiestaConSessione("POST", "/auth/logout", session, token, "altro-token"));
+                    assertThat(sbagliato.getStatus()).isEqualTo(403);
+                    assertThat(session.isInvalid()).isFalse();
+
+                    MockHttpServletResponse senzaHeader = perform(context,
+                            richiestaConSessione("POST", "/api/risorsa", session, token, null));
+                    assertThat(senzaHeader.getStatus()).isEqualTo(403);
+                });
+    }
+
     private static final String LOGIN_PASSWORD = "segreta";
 
     @Configuration(proxyBeanMethods = false)
