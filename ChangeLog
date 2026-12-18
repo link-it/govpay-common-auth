@@ -1,5 +1,15 @@
 2026-12-18  Giuliano Pintori <giuliano.pintori@link.it>
 
+	* [Sicurezza] Logout di sessione (#16): il cookie di sessione e' rimosso
+	con nome, path e dominio effettivi, letti dal SessionCookieConfig
+	(server.servlet.session.cookie.*), con il nuovo
+	SessionCookieClearingLogoutHandler al posto di deleteCookies("JSESSIONID").
+	Prima, con un nome personalizzato il cookie restava nel browser, un
+	JSESSIONID di un'altra applicazione sullo stesso host (Path=/) veniva
+	cancellato e con un context path il path usato era <context>/ invece di
+	<context>. Il cookie CSRF lo rimuove solo il CsrfLogoutHandler di Spring
+	Security, con il path del repository: non e' piu' cancellato due volte.
+
 	* [Sicurezza] CSRF con la sessione FORM/SPID (#17): il token rimandato
 	nell'header X-XSRF-TOKEN con il valore grezzo del cookie XSRF-TOKEN, come
 	fa Angular, era rifiutato con 403 dallo XorCsrfTokenRequestAttributeHandler
