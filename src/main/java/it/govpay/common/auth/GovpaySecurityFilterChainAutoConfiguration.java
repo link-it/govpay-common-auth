@@ -44,6 +44,7 @@ import org.springframework.security.web.authentication.logout.LogoutSuccessHandl
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.core.userdetails.UserDetailsByNameServiceWrapper;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -498,7 +499,16 @@ public class GovpaySecurityFilterChainAutoConfiguration {
             }
             return request.getRequestedSessionId() == null;
         };
-        http.csrf(c -> c.csrfTokenRepository(repo).ignoringRequestMatchers(ignore));
+        // Handler "plain" e non lo XorCsrfTokenRequestAttributeHandler di default
+        // (issue #17): il client SPA (Angular, withXsrfConfiguration) rimanda
+        // nell'header il valore grezzo del cookie, che lo handler XOR rifiuta
+        // perche' si aspetta il token mascherato. La protezione BREACH dello XOR
+        // serve ai token scritti nel corpo delle risposte; qui il token viaggia
+        // solo nel cookie. Il token resta differito: non e' generato a ogni richiesta.
+        CsrfTokenRequestAttributeHandler requestHandler = new CsrfTokenRequestAttributeHandler();
+        http.csrf(c -> c.csrfTokenRepository(repo)
+                .csrfTokenRequestHandler(requestHandler)
+                .ignoringRequestMatchers(ignore));
     }
 
     /**
