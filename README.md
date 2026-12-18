@@ -136,7 +136,7 @@ Ogni metodo è disabilitato di default e si attiva con `govpay.auth.<metodo>.ena
 |------------|--------------------------|-------------|
 | `BASIC` | `govpay.auth.basic` | Basic Auth (username/password) verificata con il loader e `GovpayPasswordEncoder` |
 | `LDAP` | `govpay.auth.ldap` | Basic Auth verificata con un bind su un server LDAP; l'utenza deve esistere anche nel loader |
-| `FORM` | `govpay.auth.form` | Login JSON `POST /auth/login`, poi sessione (`JSESSIONID`) e token CSRF in cookie |
+| `FORM` | `govpay.auth.form` | Login JSON `POST /auth/login`, poi sessione (cookie `JSESSIONID`, nome configurabile con `server.servlet.session.cookie.name`) e token CSRF in cookie |
 | `SSL` | `govpay.auth.ssl` | Certificato client X.509 della connessione TLS (mTLS terminata nel container) |
 | `SSL_HEADER` | `govpay.auth.ssl-header` | Certificato client inoltrato in un header dal reverse proxy |
 | `HEADER` | `govpay.auth.header` | Principal in un header HTTP, autenticato a monte dal proxy |
@@ -166,7 +166,7 @@ I metodi attivi convivono nella stessa catena: ogni filtro si attiva solo se nel
 | Endpoint | Metodo | Attivo quando | Risposta |
 |----------|--------|---------------|----------|
 | `/auth/login` (`govpay.auth.form.login-path`) | POST | `form.enabled=true` | Corpo `{"username":"...","password":"..."}`. 200 con il corpo scritto da `JsonLoginResponseWriter`, cookie di sessione e cookie `XSRF-TOKEN`; 400 se il corpo non è valido, 401 se le credenziali sono errate o l'utenza è disabilitata, 429 oltre il limite di tentativi falliti |
-| `/auth/logout` (`govpay.auth.form.logout-path`) | POST | `form.enabled=true` oppure `spid.enabled=true` | 204: invalida la sessione e cancella i cookie `JSESSIONID` e `XSRF-TOKEN` |
+| `/auth/logout` (`govpay.auth.form.logout-path`) | POST | `form.enabled=true` oppure `spid.enabled=true` | 204: invalida la sessione e cancella il cookie di sessione e il cookie `XSRF-TOKEN`. Il cookie di sessione è cancellato con nome, path e dominio effettivi (`server.servlet.session.cookie.*`, default `JSESSIONID` e context path), dalla 1.0.4 e dalla 1.1.0; prima era sempre `JSESSIONID` |
 | `/auth/oauth2/logout` (`govpay.auth.oauth2.logout-path`) | POST | `oauth2.enabled=true` con `logout-uri` e `post-logout-redirect-uri` valorizzati | 200 con `{"logoutUrl":"..."}`, l'URL di logout dell'IdP con `post_logout_redirect_uri` e, se passato come parametro, `id_token_hint` |
 
 `GET /auth/methods` non è fornito dalla libreria: è un endpoint dei progetti che espone al frontend i metodi attivi.

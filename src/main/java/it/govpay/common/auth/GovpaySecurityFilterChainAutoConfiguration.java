@@ -540,8 +540,9 @@ public class GovpaySecurityFilterChainAutoConfiguration {
      * Configura l'unico {@code LogoutFilter} della chain:
      * <ul>
      *   <li>logout di sessione ({@code POST form.logout-path}) per i metodi
-     *       session-based (FORM e SPID): invalida la sessione, cancella i cookie
-     *       di sessione e CSRF, risponde 204;</li>
+     *       session-based (FORM e SPID): invalida la sessione, cancella il cookie
+     *       di sessione (nome, path e dominio configurati) e il cookie CSRF,
+     *       risponde 204;</li>
      *   <li>logout OIDC ({@code POST oauth2.logout-path}) se OAUTH2 e' attivo e
      *       sono configurati {@code logout-uri} e {@code post-logout-redirect-uri}:
      *       risponde con l'URL di logout dell'IdP.</li>
@@ -581,7 +582,10 @@ public class GovpaySecurityFilterChainAutoConfiguration {
                     .invalidateHttpSession(true)
                     .clearAuthentication(true);
             if (sessionLogoutEnabled) {
-                l.deleteCookies("JSESSIONID", form.getCsrfCookieName());
+                // Cookie di sessione con nome, path e dominio effettivi (issue #16).
+                // Il cookie CSRF lo rimuove il CsrfLogoutHandler che CsrfConfigurer
+                // aggiunge al logout, con il path del CookieCsrfTokenRepository.
+                l.addLogoutHandler(new SessionCookieClearingLogoutHandler());
             }
         });
     }
