@@ -19,6 +19,7 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -255,6 +256,50 @@ class GovpaySecurityFilterChainRequestTest {
                     assertThat(response.getStatus()).isEqualTo(200);
                     assertThat(request.getSession(false)).isNotNull();
                 });
+    }
+
+    /**
+     * Issue #16: il logout rimuove il cookie di sessione con il nome configurato
+     * nel {@code SessionCookieConfig} (server.servlet.session.cookie.name) e non
+     * tocca un {@code JSESSIONID} di altre applicazioni sullo stesso host.
+     */
+    @Test
+    void logoutRimuoveIlCookieDiSessioneConIlNomeDiDefault() {
+        runner.withUserConfiguration(EnabledUserConfig.class)
+                .withPropertyValues("govpay.auth.form.enabled=true")
+                .run(context -> {
+                    MockHttpServletRequest logout = new MockHttpServletRequest(new MockServletContext(), "POST", "/auth/logout");
+                    logout.setSession(new MockHttpSession());
+                    MockHttpServletResponse response = perform(context, logout);
+
+                    assertThat(response.getStatus()).isEqualTo(204);
+                    assertThat(rimossi(response, "JSESSIONID")).singleElement()
+                            .satisfies(c -> assertThat(c.getPath()).isEqualTo("/"));
+                    assertThat(rimossi(response, "XSRF-TOKEN")).hasSize(1);
+                });
+    }
+
+    @Test
+    void logoutRimuoveIlCookieDiSessioneConIlNomeConfigurato() {
+        runner.withUserConfiguration(EnabledUserConfig.class)
+                .withPropertyValues("govpay.auth.form.enabled=true")
+                .run(context -> {
+                    MockServletContext servletContext = new MockServletContext();
+                    servletContext.getSessionCookieConfig().setName("GOVPAY_CONSOLE_SESSIONID");
+                    MockHttpServletRequest logout = new MockHttpServletRequest(servletContext, "POST", "/auth/logout");
+                    logout.setSession(new MockHttpSession());
+                    MockHttpServletResponse response = perform(context, logout);
+
+                    assertThat(response.getStatus()).isEqualTo(204);
+                    assertThat(rimossi(response, "GOVPAY_CONSOLE_SESSIONID")).hasSize(1);
+                    assertThat(rimossi(response, "JSESSIONID")).isEmpty();
+                });
+    }
+
+    private static List<Cookie> rimossi(MockHttpServletResponse response, String nome) {
+        return java.util.Arrays.stream(response.getCookies())
+                .filter(c -> nome.equals(c.getName()) && c.getMaxAge() == 0)
+                .toList();
     }
 
     /**
