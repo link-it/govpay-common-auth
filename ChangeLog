@@ -10,6 +10,15 @@
 	<context>. Il cookie CSRF lo rimuove solo il CsrfLogoutHandler di Spring
 	Security, con il path del repository: non e' piu' cancellato due volte.
 
+	* [Sicurezza] CSRF con la sessione FORM/SPID (#17): il token rimandato
+	nell'header X-XSRF-TOKEN con il valore grezzo del cookie XSRF-TOKEN, come
+	fa Angular, era rifiutato con 403 dallo XorCsrfTokenRequestAttributeHandler
+	di default di Spring Security, che si aspetta il token mascherato: logout e
+	scritture con sessione fallivano e il logout non invalidava la sessione.
+	Ora la chain usa CsrfTokenRequestAttributeHandler. Nuovi test con login,
+	scrittura e logout con l'id di sessione richiesto (il controllo CSRF non
+	viene saltato) e con token errato o assente (403).
+
 2026-12-09  Giuliano Pintori <giuliano.pintori@link.it>
 
 	* [Build] La creazione della GitHub release usa il token automatico del
