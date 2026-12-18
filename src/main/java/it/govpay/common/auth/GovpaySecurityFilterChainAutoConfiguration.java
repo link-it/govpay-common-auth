@@ -44,6 +44,7 @@ import org.springframework.security.web.authentication.logout.LogoutSuccessHandl
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.core.userdetails.UserDetailsByNameServiceWrapper;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -498,7 +499,16 @@ public class GovpaySecurityFilterChainAutoConfiguration {
             }
             return request.getRequestedSessionId() == null;
         };
-        http.csrf(c -> c.csrfTokenRepository(repo).ignoringRequestMatchers(ignore));
+        // Handler "plain" e non lo XorCsrfTokenRequestAttributeHandler di default
+        // (issue #17): il client SPA (Angular, withXsrfConfiguration) rimanda
+        // nell'header il valore grezzo del cookie, che lo handler XOR rifiuta
+        // perche' si aspetta il token mascherato. La protezione BREACH dello XOR
+        // serve ai token scritti nel corpo delle risposte; qui il token viaggia
+        // solo nel cookie. Il token resta differito: non e' generato a ogni richiesta.
+        CsrfTokenRequestAttributeHandler requestHandler = new CsrfTokenRequestAttributeHandler();
+        http.csrf(c -> c.csrfTokenRepository(repo)
+                .csrfTokenRequestHandler(requestHandler)
+                .ignoringRequestMatchers(ignore));
     }
 
     /**
@@ -540,8 +550,9 @@ public class GovpaySecurityFilterChainAutoConfiguration {
      * Configura l'unico {@code LogoutFilter} della chain:
      * <ul>
      *   <li>logout di sessione ({@code POST form.logout-path}) per i metodi
-     *       session-based (FORM e SPID): invalida la sessione, cancella i cookie
-     *       di sessione e CSRF, risponde 204;</li>
+     *       session-based (FORM e SPID): invalida la sessione, cancella il cookie
+     *       di sessione (nome, path e dominio configurati) e il cookie CSRF,
+     *       risponde 204;</li>
      *   <li>logout OIDC ({@code POST oauth2.logout-path}) se OAUTH2 e' attivo e
      *       sono configurati {@code logout-uri} e {@code post-logout-redirect-uri}:
      *       risponde con l'URL di logout dell'IdP.</li>
@@ -581,7 +592,10 @@ public class GovpaySecurityFilterChainAutoConfiguration {
                     .invalidateHttpSession(true)
                     .clearAuthentication(true);
             if (sessionLogoutEnabled) {
-                l.deleteCookies("JSESSIONID", form.getCsrfCookieName());
+                // Cookie di sessione con nome, path e dominio effettivi (issue #16).
+                // Il cookie CSRF lo rimuove il CsrfLogoutHandler che CsrfConfigurer
+                // aggiunge al logout, con il path del CookieCsrfTokenRepository.
+                l.addLogoutHandler(new SessionCookieClearingLogoutHandler());
             }
         });
     }

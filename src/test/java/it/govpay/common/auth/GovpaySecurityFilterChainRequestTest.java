@@ -19,6 +19,7 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -254,6 +255,126 @@ class GovpaySecurityFilterChainRequestTest {
                     MockHttpServletResponse response = perform(context, request);
                     assertThat(response.getStatus()).isEqualTo(200);
                     assertThat(request.getSession(false)).isNotNull();
+                });
+    }
+
+    /**
+     * Issue #16: il logout rimuove il cookie di sessione con il nome configurato
+     * nel {@code SessionCookieConfig} (server.servlet.session.cookie.name) e non
+     * tocca un {@code JSESSIONID} di altre applicazioni sullo stesso host.
+     */
+    @Test
+    void logoutRimuoveIlCookieDiSessioneConIlNomeDiDefault() {
+        runner.withUserConfiguration(EnabledUserConfig.class)
+                .withPropertyValues("govpay.auth.form.enabled=true")
+                .run(context -> {
+                    MockHttpServletRequest logout = new MockHttpServletRequest(new MockServletContext(), "POST", "/auth/logout");
+                    logout.setSession(new MockHttpSession());
+                    MockHttpServletResponse response = perform(context, logout);
+
+                    assertThat(response.getStatus()).isEqualTo(204);
+                    assertThat(rimossi(response, "JSESSIONID")).singleElement()
+                            .satisfies(c -> assertThat(c.getPath()).isEqualTo("/"));
+                    assertThat(rimossi(response, "XSRF-TOKEN")).hasSize(1);
+                });
+    }
+
+    @Test
+    void logoutRimuoveIlCookieDiSessioneConIlNomeConfigurato() {
+        runner.withUserConfiguration(EnabledUserConfig.class)
+                .withPropertyValues("govpay.auth.form.enabled=true")
+                .run(context -> {
+                    MockServletContext servletContext = new MockServletContext();
+                    servletContext.getSessionCookieConfig().setName("GOVPAY_CONSOLE_SESSIONID");
+                    MockHttpServletRequest logout = new MockHttpServletRequest(servletContext, "POST", "/auth/logout");
+                    logout.setSession(new MockHttpSession());
+                    MockHttpServletResponse response = perform(context, logout);
+
+                    assertThat(response.getStatus()).isEqualTo(204);
+                    assertThat(rimossi(response, "GOVPAY_CONSOLE_SESSIONID")).hasSize(1);
+                    assertThat(rimossi(response, "JSESSIONID")).isEmpty();
+                });
+    }
+
+    private static List<Cookie> rimossi(MockHttpServletResponse response, String nome) {
+        return java.util.Arrays.stream(response.getCookies())
+                .filter(c -> nome.equals(c.getName()) && c.getMaxAge() == 0)
+                .toList();
+    }
+
+    /**
+     * Issue #17: il client SPA (Angular) rimanda nell'header {@code X-XSRF-TOKEN}
+     * il valore grezzo del cookie {@code XSRF-TOKEN} ricevuto al login. Le
+     * richieste portano l'id di sessione richiesto, come dal browser, cosi' il
+     * controllo CSRF non viene saltato.
+     */
+    private static MockHttpServletRequest richiestaConSessione(String method, String path,
+            MockHttpSession session, String cookieCsrf, String headerCsrf) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.setServletPath(path);
+        request.setSession(session);
+        request.setRequestedSessionId(session.getId());
+        request.setRequestedSessionIdValid(true);
+        request.setCookies(new Cookie("XSRF-TOKEN", cookieCsrf));
+        if (headerCsrf != null) {
+            request.addHeader("X-XSRF-TOKEN", headerCsrf);
+        }
+        return request;
+    }
+
+    private static MockHttpServletRequest login() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/auth/login");
+        request.setServletPath("/auth/login");
+        request.setContentType("application/json");
+        request.setContent(("{\"username\":\"alice\",\"password\":\"" + LOGIN_PASSWORD + "\"}").getBytes());
+        return request;
+    }
+
+    @Test
+    void tokenCsrfDelCookieAccettatoNellHeaderDopoIlLogin() {
+        runner.withUserConfiguration(LoginUserConfig.class)
+                .withPropertyValues("govpay.auth.form.enabled=true")
+                .run(context -> {
+                    MockHttpServletRequest login = login();
+                    MockHttpServletResponse loginResponse = perform(context, login);
+                    assertThat(loginResponse.getStatus()).isEqualTo(200);
+                    MockHttpSession session = (MockHttpSession) login.getSession(false);
+                    Cookie csrf = loginResponse.getCookie("XSRF-TOKEN");
+                    assertThat(session).isNotNull();
+                    assertThat(csrf).isNotNull();
+                    String token = csrf.getValue();
+
+                    // scrittura con sessione: il token grezzo del cookie nell'header passa
+                    MockHttpServletResponse scrittura = perform(context,
+                            richiestaConSessione("POST", "/api/risorsa", session, token, token));
+                    assertThat(scrittura.getStatus()).isEqualTo(200);
+
+                    // logout: 204 e sessione invalidata
+                    MockHttpServletResponse logout = perform(context,
+                            richiestaConSessione("POST", "/auth/logout", session, token, token));
+                    assertThat(logout.getStatus()).isEqualTo(204);
+                    assertThat(session.isInvalid()).isTrue();
+                });
+    }
+
+    @Test
+    void tokenCsrfDiversoDalCookieRifiutato() {
+        runner.withUserConfiguration(LoginUserConfig.class)
+                .withPropertyValues("govpay.auth.form.enabled=true")
+                .run(context -> {
+                    MockHttpServletRequest login = login();
+                    MockHttpServletResponse loginResponse = perform(context, login);
+                    MockHttpSession session = (MockHttpSession) login.getSession(false);
+                    String token = loginResponse.getCookie("XSRF-TOKEN").getValue();
+
+                    MockHttpServletResponse sbagliato = perform(context,
+                            richiestaConSessione("POST", "/auth/logout", session, token, "altro-token"));
+                    assertThat(sbagliato.getStatus()).isEqualTo(403);
+                    assertThat(session.isInvalid()).isFalse();
+
+                    MockHttpServletResponse senzaHeader = perform(context,
+                            richiestaConSessione("POST", "/api/risorsa", session, token, null));
+                    assertThat(senzaHeader.getStatus()).isEqualTo(403);
                 });
     }
 

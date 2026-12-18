@@ -83,7 +83,7 @@ Coordinate Maven:
 </dependency>
 ```
 
-L'ultima versione rilasciata su Maven Central è `1.0.3`; le versioni di sviluppo (`-SNAPSHOT`, pom su `main`) sono pubblicate su `https://central.sonatype.com/repository/maven-snapshots`. I progetti GovPay la impostano con la proprietà `govpay-common-auth.version`.
+L'ultima versione rilasciata su Maven Central è `1.0.4`; le versioni di sviluppo (`-SNAPSHOT`, pom su `main`) sono pubblicate su `https://central.sonatype.com/repository/maven-snapshots`. I progetti GovPay la impostano con la proprietà `govpay-common-auth.version`.
 
 ### Cosa deve fornire il progetto
 
@@ -136,7 +136,7 @@ Ogni metodo è disabilitato di default e si attiva con `govpay.auth.<metodo>.ena
 |------------|--------------------------|-------------|
 | `BASIC` | `govpay.auth.basic` | Basic Auth (username/password) verificata con il loader e `GovpayPasswordEncoder` |
 | `LDAP` | `govpay.auth.ldap` | Basic Auth verificata con un bind su un server LDAP; l'utenza deve esistere anche nel loader |
-| `FORM` | `govpay.auth.form` | Login JSON `POST /auth/login`, poi sessione (`JSESSIONID`) e token CSRF in cookie |
+| `FORM` | `govpay.auth.form` | Login JSON `POST /auth/login`, poi sessione (cookie `JSESSIONID`, nome configurabile con `server.servlet.session.cookie.name`) e token CSRF in cookie |
 | `SSL` | `govpay.auth.ssl` | Certificato client X.509 della connessione TLS (mTLS terminata nel container) |
 | `SSL_HEADER` | `govpay.auth.ssl-header` | Certificato client inoltrato in un header dal reverse proxy |
 | `HEADER` | `govpay.auth.header` | Principal in un header HTTP, autenticato a monte dal proxy |
@@ -166,7 +166,7 @@ I metodi attivi convivono nella stessa catena: ogni filtro si attiva solo se nel
 | Endpoint | Metodo | Attivo quando | Risposta |
 |----------|--------|---------------|----------|
 | `/auth/login` (`govpay.auth.form.login-path`) | POST | `form.enabled=true` | Corpo `{"username":"...","password":"..."}`. 200 con il corpo scritto da `JsonLoginResponseWriter`, cookie di sessione e cookie `XSRF-TOKEN`; 400 se il corpo non è valido, 401 se le credenziali sono errate o l'utenza è disabilitata, 429 oltre il limite di tentativi falliti |
-| `/auth/logout` (`govpay.auth.form.logout-path`) | POST | `form.enabled=true` oppure `spid.enabled=true` | 204: invalida la sessione e cancella i cookie `JSESSIONID` e `XSRF-TOKEN` |
+| `/auth/logout` (`govpay.auth.form.logout-path`) | POST | `form.enabled=true` oppure `spid.enabled=true` | 204: invalida la sessione e cancella il cookie di sessione e il cookie `XSRF-TOKEN`. Il cookie di sessione è cancellato con nome, path e dominio effettivi (`server.servlet.session.cookie.*`, default `JSESSIONID` e context path), dalla 1.0.4; fino alla 1.0.3 era sempre `JSESSIONID` |
 | `/auth/oauth2/logout` (`govpay.auth.oauth2.logout-path`) | POST | `oauth2.enabled=true` con `logout-uri` e `post-logout-redirect-uri` valorizzati | 200 con `{"logoutUrl":"..."}`, l'URL di logout dell'IdP con `post_logout_redirect_uri` e, se passato come parametro, `id_token_hint` |
 
 `GET /auth/methods` non è fornito dalla libreria: è un endpoint dei progetti che espone al frontend i metodi attivi.
@@ -320,7 +320,7 @@ Le richieste `OPTIONS` (preflight CORS) sono sempre pubbliche; tutti gli altri p
 - **Catena unica con riconoscimento del metodo.** I filtri della libreria (`LDAP`, `FORM`, `API_KEY`, `HEADER`, `SSL_HEADER`, `SPID`, `SESSION`) sono inseriti prima del `BasicAuthenticationFilter`; Basic, X.509 e Bearer sono i filtri standard di Spring Security. Un filtro pre-autenticato non riautentica una richiesta già autenticata da un filtro precedente.
 - **Metodo applicato.** `AuthTypeStampingFilter` salva nella richiesta l'`AuthType` effettivo (attributo `it.govpay.common.auth.authType`, letto da `AuthTypeAccessor.current(request)`) e `PrincipalCaptureFilter` il principal (attributo `it.govpay.common.auth.principal`), disponibile anche dopo la pulizia del `SecurityContext`, per esempio nei filtri di log.
 - **Sessione.** La sessione è creata solo con `FORM` o `SPID` (al massimo due sessioni contemporanee per utenza, identificativo rigenerato al login); negli altri casi la catena è stateless.
-- **CSRF.** Attivo solo con `FORM` o `SPID`, con token nel cookie `XSRF-TOKEN` (leggibile da JavaScript) e header `X-XSRF-TOKEN`. Non è richiesto per la `POST` di login (riconosciuta anche con un context path), per le richieste con header `Authorization` e per quelle senza sessione.
+- **CSRF.** Attivo solo con `FORM` o `SPID`, con token nel cookie `XSRF-TOKEN` (leggibile da JavaScript) e header `X-XSRF-TOKEN`: il client rimanda nell'header il valore del cookie così com'è, come fa Angular con `withXsrfConfiguration` (dalla 1.0.4; fino alla 1.0.3 il valore grezzo era rifiutato con 403). Non è richiesto per la `POST` di login (riconosciuta anche con un context path), per le richieste con header `Authorization` e per quelle senza sessione.
 - **Errori in `application/problem+json`.** 401 senza autenticazione valida (con `WWW-Authenticate: Bearer` per `OAUTH2`), 403 per accesso negato o token CSRF errato, 401 per sessione scaduta o non valida e quando il token CSRF manca del tutto.
 - **Limite dei tentativi di login.** `LoginRateLimiter` conta i tentativi falliti di `POST /auth/login` per IP del chiamante (`request.getRemoteAddr()`) e risponde 429 oltre `rate-limit.attempts` nella finestra; un login riuscito azzera il conteggio. Il conteggio è in memoria e per nodo: con più nodi dietro un bilanciatore il limite effettivo è `rate-limit.attempts` per ciascun nodo; restano in memoria solo gli IP con tentativi falliti nella finestra (al massimo `rate-limit.attempts` istanti ciascuno), le voci scadute sono rimosse. L'header `X-Forwarded-For` non viene letto direttamente, perché il client può impostarlo a piacere e aggirare il limite.
 
