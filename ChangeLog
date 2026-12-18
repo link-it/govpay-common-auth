@@ -1,3 +1,15 @@
+2026-12-18  Giuliano Pintori <giuliano.pintori@link.it>
+
+	* [Sicurezza] Logout di sessione (#16): il cookie di sessione e' rimosso
+	con nome, path e dominio effettivi, letti dal SessionCookieConfig
+	(server.servlet.session.cookie.*), con il nuovo
+	SessionCookieClearingLogoutHandler al posto di deleteCookies("JSESSIONID").
+	Prima, con un nome personalizzato il cookie restava nel browser, un
+	JSESSIONID di un'altra applicazione sullo stesso host (Path=/) veniva
+	cancellato e con un context path il path usato era <context>/ invece di
+	<context>. Il cookie CSRF lo rimuove solo il CsrfLogoutHandler di Spring
+	Security, con il path del repository: non e' piu' cancellato due volte.
+
 2026-12-09  Giuliano Pintori <giuliano.pintori@link.it>
 
 	* [Build] La creazione della GitHub release usa il token automatico del
